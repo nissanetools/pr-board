@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>公關室工作台</title>
+<meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -51,7 +52,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;f
   <div class="who"><span id="who"></span> <button type="button" id="logout" style="min-height:36px;background:transparent;color:var(--on);border-color:rgba(255,255,255,.5);margin-left:6px">登出</button></div>
   <nav role="tablist">
     <button role="tab" data-v="all" aria-selected="true">全部項目</button>
-    <button role="tab" data-v="mine" aria-selected="false">我的</button>
+    <button role="tab" data-v="mine" aria-selected="false">我主責的</button>
     <button role="tab" data-v="admin" aria-selected="false" id="tabAdmin" hidden>後台</button>
   </nav>
 </div></header>
@@ -131,6 +132,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;f
 <div class="bar">
   <input id="q" type="search" placeholder="搜尋標題、說明、標籤" aria-label="搜尋">
   <select id="fType" aria-label="類型篩選"><option value="">所有類型</option><option value="todo">待辦</option><option value="article">好文章</option><option value="idea">點子</option></select>
+  <select id="fOwnerSel" aria-label="主責人篩選"><option value="">所有主責人</option></select>
   <select id="fStat" aria-label="狀態篩選"><option value="open">進行中</option><option value="done">已完成</option><option value="">全部狀態</option></select>
   <button id="refresh" type="button">重新整理</button>
 </div>
@@ -261,15 +263,16 @@ $('#cap').onsubmit=e=>{
 };
 
 /* ---------- list ---------- */
-['#q','#fType','#fStat'].forEach(s=>$(s).addEventListener('input',render));
+['#q','#fType','#fStat','#fOwnerSel'].forEach(s=>$(s).addEventListener('input',render));
 $('#cats').onclick=e=>{const b=e.target.closest('button');if(b){S.cat=S.cat===b.dataset.c?'':b.dataset.c;render()}};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));render()});
 
 function visible(){
-  const q=$('#q').value.trim().toLowerCase(),ty=$('#fType').value,st=$('#fStat').value;
+  const q=$('#q').value.trim().toLowerCase(),ty=$('#fType').value,st=$('#fStat').value,ow=$('#fOwnerSel').value;
   return [...S.items.values()].filter(it=>
     (!ty||it.type===ty)&&(!st||it.status===st)&&(!S.cat||it.category===S.cat)&&
-    (S.view!=='mine'||(S.mid?(it.by===S.mid||(it.owners||[]).includes(S.mid)):it.creator===S.me))&&
+    (S.view!=='mine'||(!!S.mid&&(it.owners||[]).includes(S.mid)))&&
+    (!ow||(ow==='__none'?!(it.owners||[]).length:(it.owners||[]).includes(ow)))&&
     (!q||[it.title,it.note,it.category,...(it.tags||[])].join(' ').toLowerCase().includes(q)));
 }
 function dueChip(it){
@@ -359,7 +362,7 @@ function render(){
   const list=visible();
   if(document.activeElement&&document.activeElement.closest('.nx,.ed'))return;
   $('#list').innerHTML=list.length?groups(list).map(([n,x])=>'<div class="grp"><h2>'+n+'<small>'+x.length+' 項</small></h2>'+x.map(row).join('')+'</div>').join(''):
-    '<div class="empty">'+(S.items.size?'沒有符合條件的項目。':'還沒有任何項目。從上方記下第一筆吧。')+'</div>';
+    '<div class="empty">'+(S.view==='mine'&&!S.mid?'請先在右上角「我是」選擇你的名字，就能只看你主責的項目。':S.view==='mine'?'目前沒有你主責的項目。':S.items.size?'沒有符合條件的項目。':'還沒有任何項目。從上方記下第一筆吧。')+'</div>';
   const ef=document.querySelector('.ed');if(ef&&S.ed){picker(ef.querySelector('.eo'),ef.querySelector('.sug'),ef.querySelector('.ochips'),()=>S.ed.owners);ef.onkeydown=e=>{if(e.key==='Escape'){S.ed=null;render()}}}
   loadNames(all.flatMap(i=>[i.by||i.creator,...(i.owners||[])]).filter(Boolean));
 }
@@ -395,6 +398,9 @@ function pickMe(){
   else{const n=(S.pname||'').toLowerCase();const hit=n&&a.find(m=>n.includes(m.name.toLowerCase()));S.mid=hit?hit.id:(S.demo&&a[0]?a[0].id:null)}
   $('#who').innerHTML='<label>我是 <select id="meSel" aria-label="選擇你在團隊名單中的名字"><option value="">請選擇</option>'+a.map(m=>'<option value="'+esc(m.id)+'"'+(m.id===S.mid?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</select></label>';
   $('#meSel').onchange=e=>{S.mid=e.target.value||null;if(S.mid)lsSet(S.mid);render()};
+  const fo=$('#fOwnerSel'),cur=fo.value;
+  fo.innerHTML='<option value="">所有主責人</option>'+a.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>').join('')+'<option value="__none">未指派</option>';
+  fo.value=[...fo.options].some(o=>o.value===cur)?cur:'';
 }
 async function saveTeam(list){
   S.team=list;pickMe();render();
