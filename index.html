@@ -422,7 +422,13 @@ $('#addMem').onsubmit=e=>{
 };
 
 /* ---------- Google Apps Script 連線 ---------- */
-const api=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
+const EXEC='https://script.google.com/macros/s/AKfycbygIgfQ9toj5qPiz-keyf9_WEdUi2HvsNu8DAShQl5Ow5dQxsF-n8IvLAZihQ0f5l8UmQ/exec';
+const api=async(fn,...args)=>{
+  let r;try{r=await fetch(EXEC,{method:'POST',body:JSON.stringify({fn,args}),headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',redirect:'follow'})}
+  catch(e){throw new Error('連不上伺服器，請檢查網路後再試。')}
+  let j;try{j=await r.json()}catch(e){throw new Error('伺服器回應異常，請稍後再試。')}
+  if(!j.ok)throw new Error(j.error||'發生錯誤');return j.data;
+};
 const msg=e=>(e&&e.message||String(e)).replace(/^Exception:\s*/,'');
 const PW='prb-pw';
 function apply(r){
